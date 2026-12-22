@@ -3,7 +3,9 @@ import { Chessboard } from 'react-chessboard'
 
 function GameReplay({ gameData }) {
   const [currentPly, setCurrentPly] = useState(0)
-
+  const [boardOrientation, setBoardOrientation] = useState('white')
+  const toggleOrientation = () =>
+    setBoardOrientation((prev) => (prev === 'white' ? 'black' : 'white'))
   const totalPlies = gameData.moves.length
   const currentFen =
     currentPly === 0
@@ -30,6 +32,7 @@ function GameReplay({ gameData }) {
           <Chessboard
             options={{
                 position: currentFen,
+                boardOrientation: boardOrientation,
                 allowDragging: false,
                 showAnimation: true,
                 animationDurationInMs: 250,
@@ -56,6 +59,9 @@ function GameReplay({ gameData }) {
             <button onClick={goLast} disabled={currentPly === totalPlies}>
               ⏭
             </button>
+            <button onClick={toggleOrientation} title="Flip Board">
+                🔄
+                </button>
           </div>
         </div>
 
