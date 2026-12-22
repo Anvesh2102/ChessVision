@@ -378,3 +378,27 @@
   border-color: #22c55e;
   font-weight: bold;
 }
+
+/* Paired move list */
+.move-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.move-num {
+  color: #64748b;
+  font-size: 13px;
+  font-family: monospace;
+  text-align: right;
+}

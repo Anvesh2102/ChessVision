@@ -231,7 +231,6 @@ function Dashboard() {
           <button onClick={handleUrlImport}>Import Game</button>
         </section>
       )}
-      {parsedGame && <GameReplay gameData={parsedGame} />}
 
       {(activeInputMode === 'paste' ||
         (pgnText && activeInputMode !== 'url')) && (
@@ -273,10 +272,13 @@ function Dashboard() {
 
               {validationResult.valid ? (
                 <>
-                  <p>White: {validationResult.white}</p>
-                  <p>Black: {validationResult.black}</p>
-                  <p>Result: {validationResult.result}</p>
-                  <p>Total Moves: {validationResult.total_moves}</p>
+                  <p>White: {validationResult.headers?.white}</p>
+                  <p>Black: {validationResult.headers?.black}</p>
+                  <p>Result: {validationResult.headers?.result}</p>
+                  <p>
+                    Total Moves: {Math.ceil(validationResult.total_plies / 2)} (
+                    {validationResult.total_plies} plies)
+                  </p>
                 </>
               ) : (
                 <p>{validationResult.message}</p>
@@ -285,6 +287,8 @@ function Dashboard() {
           )}
         </section>
       )}
+      {parsedGame && <GameReplay gameData={parsedGame} />}
+
     </main>
   )
 }

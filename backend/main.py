@@ -44,6 +44,12 @@ def validate_pgn(request: PGNRequest):
                 "errors": [str(error) for error in game.errors]
             }
 
+        if game.end().ply() == 0:
+            return {
+                "valid": False,
+                "message": "No valid chess moves found in this PGN."
+            }
+
         return {
             "valid": True,
             "message": "PGN validated successfully!",
@@ -95,6 +101,12 @@ def parse_pgn(request: PGNRequest):
                 "uci": uci,
                 "fen": board.fen()
             })
+
+        if len(moves) == 0:
+            return {
+                "valid": False,
+                "message": "No valid chess moves found in this PGN."
+            }
 
         return {
             "valid": True,
