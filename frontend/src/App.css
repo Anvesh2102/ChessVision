@@ -1,0 +1,380 @@
+/* Main application container */
+.app {
+  min-height: 100vh;
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* Navigation bar */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 50px;
+  background-color: #1e293b;
+  border-bottom: 1px solid #334155;
+}
+
+.logo {
+  font-size: 24px;
+  font-weight: bold;
+  color: #4ade80;
+}
+
+.logo span {
+  margin-right: 8px;
+}
+
+.nav-links {
+  display: flex;
+  gap: 35px;
+}
+
+.nav-links a {
+  color: #cbd5e1;
+  font-size: 15px;
+  transition: color 0.3s;
+}
+
+.nav-links a:hover {
+  color: #4ade80;
+}
+
+.login-btn {
+  background-color: #22c55e;
+  color: #052e16;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 22px;
+  font-weight: bold;
+}
+
+.login-btn:hover {
+  background-color: #4ade80;
+}
+
+/* Dashboard */
+.dashboard {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 60px 30px;
+}
+
+.welcome {
+  text-align: center;
+  margin-bottom: 50px;
+}
+
+.welcome h1 {
+  font-size: 42px;
+  margin-bottom: 15px;
+  color: #f1f5f9;
+}
+
+.welcome p {
+  font-size: 18px;
+  color: #94a3b8;
+}
+
+/* Primary 3-card grid */
+.analysis-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 25px;
+}
+
+.analysis-card {
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 30px;
+  text-align: center;
+  transition: transform 0.3s, border-color 0.3s;
+}
+
+.analysis-card:hover {
+  transform: translateY(-5px);
+  border-color: #22c55e;
+}
+
+.card-icon {
+  font-size: 35px;
+}
+
+.analysis-card h2 {
+  margin: 18px 0 12px;
+  color: #f1f5f9;
+}
+
+.analysis-card p {
+  color: #94a3b8;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 22px;
+}
+
+.analysis-card button,
+.pgn-preview button {
+  background-color: #22c55e;
+  color: #052e16;
+  border: none;
+  border-radius: 6px;
+  padding: 11px 20px;
+  font-weight: bold;
+}
+
+/* Secondary sample game banner */
+.sample-banner {
+  margin-top: 25px;
+  padding: 18px 25px;
+  background-color: #1e293b;
+  border: 1px dashed #334155;
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.sample-banner-text h3 {
+  font-size: 16px;
+  color: #f1f5f9;
+  margin-bottom: 4px;
+}
+
+.sample-banner-text p {
+  font-size: 14px;
+  color: #94a3b8;
+}
+
+.sample-banner button {
+  background-color: transparent;
+  color: #4ade80;
+  border: 1px solid #22c55e;
+  border-radius: 6px;
+  padding: 9px 18px;
+  font-weight: bold;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.sample-banner button:hover {
+  background-color: #22c55e;
+  color: #052e16;
+}
+
+/* PGN preview & manual inputs */
+.pgn-preview {
+  margin-top: 35px;
+  padding: 25px;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+}
+
+.pgn-preview h2,
+.pgn-preview h3 {
+  color: #4ade80;
+  margin-bottom: 15px;
+}
+
+.pgn-preview p {
+  color: #cbd5e1;
+  margin-bottom: 20px;
+}
+
+.pgn-preview pre {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  padding: 20px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.pgn-preview button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pgn-textarea,
+.url-input {
+  width: 100%;
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
+.pgn-textarea {
+  font-family: monospace;
+  resize: vertical;
+}
+
+.pgn-textarea:focus,
+.url-input:focus {
+  outline: none;
+  border-color: #22c55e;
+}
+
+/* Validation status box */
+.validation-result {
+  margin-top: 25px;
+  padding: 20px;
+  background-color: #14532d;
+  border: 1px solid #22c55e;
+  border-radius: 10px;
+}
+
+.validation-result h3 {
+  margin-bottom: 15px;
+  color: #4ade80;
+}
+
+.validation-result p {
+  margin: 8px 0;
+  color: #f1f5f9;
+}
+
+.validation-result.error {
+  background-color: #450a0a;
+  border-color: #ef4444;
+}
+
+.validation-result.error h3 {
+  color: #f87171;
+}
+
+/* Mobile fallback */
+@media (max-width: 768px) {
+  .analysis-options {
+    grid-template-columns: 1fr;
+  }
+
+  .sample-banner {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+/* Board replay */
+.replay-section {
+  margin-top: 35px;
+  padding: 25px;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+}
+
+.replay-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.replay-header h2 {
+  color: #f1f5f9;
+}
+
+.replay-result {
+  background-color: #14532d;
+  color: #4ade80;
+  border: 1px solid #22c55e;
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-weight: bold;
+}
+
+.replay-layout {
+  display: flex;
+  gap: 30px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.board-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.replay-controls button {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 16px;
+}
+
+.replay-controls button:hover:not(:disabled) {
+  border-color: #22c55e;
+  color: #4ade80;
+}
+
+.replay-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ply-indicator {
+  color: #94a3b8;
+  font-size: 14px;
+  min-width: 60px;
+  text-align: center;
+}
+
+.move-list {
+  flex: 1;
+  min-width: 240px;
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.move-list h3 {
+  color: #4ade80;
+  margin-bottom: 14px;
+}
+
+.moves-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.move-btn {
+  background-color: #1e293b;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-family: monospace;
+}
+
+.move-btn:hover {
+  border-color: #22c55e;
+}
+
+.move-btn.active {
+  background-color: #22c55e;
+  color: #052e16;
+  border-color: #22c55e;
+  font-weight: bold;
+}
