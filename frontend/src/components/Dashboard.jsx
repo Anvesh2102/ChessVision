@@ -69,21 +69,43 @@ function Dashboard() {
     resetFeedback()
   }
 
-  function handleUrlImport() {
+  async function handleUrlImport() {
     const trimmed = gameUrl.trim()
     if (!trimmed) {
       setApiError('Please paste a Chess.com or Lichess game URL.')
       return
     }
-    const isSupported =
-      trimmed.includes('chess.com') || trimmed.includes('lichess.org')
-    if (!isSupported) {
-      setApiError('Only Chess.com or Lichess URLs are supported.')
-      return
+
+    setIsLoading(true)
+    resetFeedback()
+
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/import-url', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: trimmed }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Server returned HTTP ${response.status}`)
+      }
+
+      const data = await response.json()
+      setValidationResult(data)
+      if (data.valid) {
+        setParsedGame(data)
+        setSourceLabel(trimmed)
+      } else {
+        setApiError(data.message || 'Could not import this game URL.')
+      }
+    } catch (error) {
+      console.error('URL Import Error:', error)
+      setApiError(error.message || 'Unable to connect to ChessVision backend.')
+    } finally {
+      setIsLoading(false)
     }
-    setApiError(
-      'Platform URL importing will be connected to the backend in an upcoming step.'
-    )
   }
 
   // 3. Enter game data (PGN or FEN)
@@ -228,7 +250,9 @@ function Dashboard() {
               resetFeedback()
             }}
           />
-          <button onClick={handleUrlImport}>Import Game</button>
+          <button onClick={handleUrlImport} disabled={isLoading}>
+            {isLoading ? 'Importing...' : 'Import Game'}
+          </button>
         </section>
       )}
 
