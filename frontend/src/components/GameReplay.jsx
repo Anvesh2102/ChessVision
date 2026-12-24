@@ -20,23 +20,104 @@ function evalToScore(evalType, evalValue) {
 function classifyMove(move, prevAnalysis, currAnalysis) {
   if (!move || !prevAnalysis || !currAnalysis) return null
 
-  if (prevAnalysis.best_move_uci === move.uci) {
-    return { label: 'Best', cls: 'best', icon: '★', loss: 0 }
-  }
-
   const prevScore = evalToScore(prevAnalysis.eval_type, prevAnalysis.eval_value)
   const currScore = evalToScore(currAnalysis.eval_type, currAnalysis.eval_value)
-  const rawLoss =
-    move.color === 'white' ? prevScore - currScore : currScore - prevScore
+  const isWhite = move.color === 'white'
+  const rawLoss = isWhite ? prevScore - currScore : currScore - prevScore
   const loss = Math.max(0, rawLoss)
 
-  if (loss <= 25) return { label: 'Excellent', cls: 'excellent', icon: '✓', loss }
-  if (loss <= 60) return { label: 'Good', cls: 'good', icon: '●', loss }
-  if (loss <= 120) return { label: 'Inaccuracy', cls: 'inaccuracy', icon: '?!', loss }
-  if (loss <= 250) return { label: 'Mistake', cls: 'mistake', icon: '?', loss }
-  return { label: 'Blunder', cls: 'blunder', icon: '??', loss }
-}
+  const bestMove = prevAnalysis.best_move_san || prevAnalysis.best_move_uci
+  const topMoves = prevAnalysis.top_moves || []
+  const playedBest = prevAnalysis.best_move_uci === move.uci
 
+  // Gap between Stockfish's #1 and #2 moves (from the mover's perspective)
+  let onlyMoveGap = 0
+  if (topMoves.length >= 2) {
+    const s1 = evalToScore(topMoves[0].eval_type, topMoves[0].eval_value)
+    const s2 = evalToScore(topMoves[1].eval_type, topMoves[1].eval_value)
+    onlyMoveGap = Math.abs(s1 - s2)
+  }
+
+  // 1. Played the best move
+  if (playedBest) {
+    const isCheckOrCapture = move.san.includes('x') || move.san.includes('+') || move.san.includes('#')
+    if (onlyMoveGap >= 180 && isCheckOrCapture && move.move_number >= 5) {
+      return {
+        label: 'Brilliant',
+        cls: 'brilliant',
+        loss: 0,
+        explanation: `${move.san} is a decisive tactical shot — any other move is roughly ${(onlyMoveGap / 100).toFixed(1)} pawns worse.`,
+      }
+    }
+    if (onlyMoveGap >= 120) {
+      return {
+        label: 'Great',
+        cls: 'great',
+        loss: 0,
+        explanation: `${move.san} was the only move that held the position. The next best option drops roughly ${(onlyMoveGap / 100).toFixed(1)} pawns.`,
+      }
+    }
+    return {
+      label: 'Best',
+      cls: 'best',
+      loss: 0,
+      explanation: `${move.san} is the strongest move in this position.`,
+    }
+  }
+
+  // 2. Check for a missed winning chance ("Miss")
+  const prevAdv = isWhite ? prevScore : -prevScore
+  const currAdv = isWhite ? currScore : -currScore
+  if (prevAdv >= 150 && currAdv <= 50 && loss >= 150) {
+    return {
+      label: 'Miss',
+      cls: 'miss',
+      loss,
+      explanation: `Missed a winning opportunity! Playing ${bestMove} instead of ${move.san} would have kept a strong advantage.`,
+    }
+  }
+
+  // 3. Standard centipawn-loss tiers
+  if (loss <= 25) {
+    return {
+      label: 'Excellent',
+      cls: 'excellent',
+      loss,
+      explanation: `${move.san} is nearly as strong as ${bestMove}.`,
+    }
+  }
+  if (loss <= 60) {
+    return {
+      label: 'Good',
+      cls: 'good',
+      loss,
+      explanation: `${move.san} is a solid move, though ${bestMove} was slightly more precise.`,
+    }
+  }
+  if (loss <= 120) {
+    return {
+      label: 'Inaccuracy',
+      cls: 'inaccuracy',
+      loss,
+      explanation: `${move.san} loses a little edge (~${(loss / 100).toFixed(2)} pawns). Better was ${bestMove}.`,
+    }
+  }
+  if (loss <= 250) {
+    return {
+      label: 'Mistake',
+      cls: 'mistake',
+      loss,
+      explanation: `${move.san} drops about ${(loss / 100).toFixed(2)} pawns of advantage. ${bestMove} was much better.`,
+    }
+  }
+  return {
+    label: 'Blunder',
+    cls: 'blunder',
+    loss,
+    explanation: `Major swing! ${move.san} gives up ~${(loss / 100).toFixed(2)} pawns. ${bestMove} was needed here.`,
+  }
+}
+  
 // Maps eval (White's perspective) to a 0–100% height for White's portion of the eval bar
 function getEvalBarPercent(analysis) {
   if (!analysis) return 50
@@ -54,11 +135,14 @@ function computeGameSummary(gameData, analysisMap) {
     totalMoves: 0,
     totalLoss: 0,
     counts: {
+      brilliant: 0,
+      great: 0,
       best: 0,
       excellent: 0,
       good: 0,
       inaccuracy: 0,
       mistake: 0,
+      miss: 0,
       blunder: 0,
     },
   })
@@ -365,6 +449,55 @@ function GameReplay({ gameData }) {
         </div>
       </div>
 
+      {summary && (
+        <div className="game-summary">
+          <h3>Game Accuracy Summary</h3>
+          <div className="summary-grid">
+            {['white', 'black'].map((color) => {
+              const s = summary[color]
+              const playerName =
+                color === 'white'
+                  ? gameData.headers.white
+                  : gameData.headers.black
+              return (
+                <div key={color} className="summary-card">
+                  <div className="summary-card-header">
+                    <span className={`color-dot ${color}`} />
+                    <span className="summary-player">{playerName}</span>
+                    <span className="summary-accuracy">
+                      {s.accuracy !== null ? `${s.accuracy}%` : '—'}
+                    </span>
+                  </div>
+                  <div className="summary-counts">
+                    <span className="count-pill brilliant">
+                      Brill: {s.counts.brilliant}
+                    </span>
+                    <span className="count-pill great">
+                      Great: {s.counts.great}
+                    </span>
+                    <span className="count-pill best">Best: {s.counts.best}</span>
+                    <span className="count-pill excellent">
+                      Exc: {s.counts.excellent}
+                    </span>
+                    <span className="count-pill good">Good: {s.counts.good}</span>
+                    <span className="count-pill inaccuracy">
+                      Inacc: {s.counts.inaccuracy}
+                    </span>
+                    <span className="count-pill mistake">
+                      Mist: {s.counts.mistake}
+                    </span>
+                    <span className="count-pill miss">Miss: {s.counts.miss}</span>
+                    <span className="count-pill blunder">
+                      Blund: {s.counts.blunder}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="replay-layout">
         {/* Left: Eval Bar + Chessboard + Controls */}
         <div className="board-wrapper">
@@ -512,6 +645,10 @@ function GameReplay({ gameData }) {
                 </div>
               )}
 
+              {moveClass?.explanation && (
+                <p className="verdict-explanation">{moveClass.explanation}</p>
+              )}
+
               <div className="engine-summary">
                 <div className="engine-score">
                   {formatEvaluation(analysis.eval_type, analysis.eval_value)}
@@ -548,48 +685,6 @@ function GameReplay({ gameData }) {
           )}
         </div>
       </div>
-
-      {summary && (
-        <div className="game-summary">
-          <h3>Game Accuracy Summary</h3>
-          <div className="summary-grid">
-            {['white', 'black'].map((color) => {
-              const s = summary[color]
-              const playerName =
-                color === 'white'
-                  ? gameData.headers.white
-                  : gameData.headers.black
-              return (
-                <div key={color} className="summary-card">
-                  <div className="summary-card-header">
-                    <span className={`color-dot ${color}`} />
-                    <span className="summary-player">{playerName}</span>
-                    <span className="summary-accuracy">
-                      {s.accuracy !== null ? `${s.accuracy}%` : '—'}
-                    </span>
-                  </div>
-                  <div className="summary-counts">
-                    <span className="count-pill best">Best: {s.counts.best}</span>
-                    <span className="count-pill excellent">
-                      Exc: {s.counts.excellent}
-                    </span>
-                    <span className="count-pill good">Good: {s.counts.good}</span>
-                    <span className="count-pill inaccuracy">
-                      Inacc: {s.counts.inaccuracy}
-                    </span>
-                    <span className="count-pill mistake">
-                      Mist: {s.counts.mistake}
-                    </span>
-                    <span className="count-pill blunder">
-                      Blund: {s.counts.blunder}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
     </section>
   )
 }

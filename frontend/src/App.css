@@ -941,3 +941,63 @@
   outline: none;
   border-color: #22c55e;
 }
+
+/* Explanation text under move verdict */
+.verdict-explanation {
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.4;
+  background-color: #1e293b;
+  border-left: 3px solid #334155;
+  padding: 8px 10px;
+  border-radius: 4px;
+  margin: 0;
+}
+
+/* Brilliant, Great, Miss verdict badges & pills */
+.move-verdict.brilliant {
+  border-color: #1baca6;
+}
+.move-verdict.brilliant .verdict-badge {
+  background-color: #1baca6;
+  color: #042f2e;
+}
+
+.move-verdict.great {
+  border-color: #5c8bb0;
+}
+.move-verdict.great .verdict-badge {
+  background-color: #5c8bb0;
+  color: #ffffff;
+}
+
+.move-verdict.miss {
+  border-color: #db6e6e;
+}
+.move-verdict.miss .verdict-badge {
+  background-color: #450a0a;
+  color: #fca5a5;
+}
+
+.count-pill.brilliant {
+  color: #2dd4bf;
+  border-color: #1baca6;
+}
+.count-pill.great {
+  color: #7dd3fc;
+  border-color: #5c8bb0;
+}
+.count-pill.miss {
+  color: #fca5a5;
+  border-color: #db6e6e;
+}
+
+/* Game accuracy summary strip (top of replay) */
+.game-summary {
+  margin-top: 0;
+  margin-bottom: 18px;
+  padding-top: 0;
+  padding-bottom: 16px;
+  border-top: none;
+  border-bottom: 1px solid #334155;
+}
