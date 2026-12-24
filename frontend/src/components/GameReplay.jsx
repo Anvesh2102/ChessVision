@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Chessboard } from 'react-chessboard'
+import VerdictIcon from './VerdictIcon'
 
 function formatEvaluation(evalType, evalValue) {
   if (evalType === 'mate') {
@@ -36,6 +37,61 @@ function classifyMove(move, prevAnalysis, currAnalysis) {
   return { label: 'Blunder', cls: 'blunder', icon: '??', loss }
 }
 
+// Maps eval (White's perspective) to a 0–100% height for White's portion of the eval bar
+function getEvalBarPercent(analysis) {
+  if (!analysis) return 50
+  if (analysis.eval_type === 'mate') {
+    return analysis.eval_value > 0 ? 100 : 0
+  }
+  const cp = analysis.eval_value
+  const pct = 50 + Math.tanh(cp / 400) * 45
+  return Math.max(4, Math.min(96, pct))
+}
+
+// Computes Accuracy % and move-verdict counts for both players from analysisMap
+function computeGameSummary(gameData, analysisMap) {
+  const initSide = () => ({
+    totalMoves: 0,
+    totalLoss: 0,
+    counts: {
+      best: 0,
+      excellent: 0,
+      good: 0,
+      inaccuracy: 0,
+      mistake: 0,
+      blunder: 0,
+    },
+  })
+
+  const stats = { white: initSide(), black: initSide() }
+
+  gameData.moves.forEach((move, idx) => {
+    const prevFen = idx === 0 ? gameData.initial_fen : gameData.moves[idx - 1].fen
+    const prevAnalysis = analysisMap[prevFen]
+    const currAnalysis = analysisMap[move.fen]
+    const verdict = classifyMove(move, prevAnalysis, currAnalysis)
+    if (!verdict) return
+
+    const side = stats[move.color]
+    side.totalMoves += 1
+    // Cap individual move loss so a single mate blunder doesn't crush the average to 0%
+    side.totalLoss += Math.min(verdict.loss, 500)
+    side.counts[verdict.cls] += 1
+  })
+
+  const toAccuracy = (side) => {
+    if (side.totalMoves === 0) return null
+    const acpl = side.totalLoss / side.totalMoves
+    const acc = 103.1668 * Math.exp(-0.04354 * acpl) - 3.1669
+    return Math.max(0, Math.min(100, acc)).toFixed(1)
+  }
+
+  return {
+    white: { ...stats.white, accuracy: toAccuracy(stats.white) },
+    black: { ...stats.black, accuracy: toAccuracy(stats.black) },
+  }
+}
+
 // Returns { left, top } in % for the top-right corner of a square (e.g. "e4")
 function getSquareBadgePos(uci, orientation) {
   if (!uci || uci.length < 4) return null
@@ -52,10 +108,51 @@ function getSquareBadgePos(uci, orientation) {
   }
 }
 
+const BOARD_THEMES = {
+  classic: {
+    label: 'Classic Wood',
+    light: '#f0d9b5',
+    dark: '#b58863',
+  },
+  green: {
+    label: 'Tournament Green',
+    light: '#eeeed2',
+    dark: '#769656',
+  },
+  slate: {
+    label: 'Dark Slate',
+    light: '#cbd5e1',
+    dark: '#475569',
+  },
+  ocean: {
+    label: 'Ocean Blue',
+    light: '#dee3e6',
+    dark: '#4b7399',
+  },
+  purple: {
+    label: 'Royal Purple',
+    light: '#e8dff5',
+    dark: '#7c5cbf',
+  },
+}
+
+
 function GameReplay({ gameData }) {
   const [currentPly, setCurrentPly] = useState(0)
   const [boardOrientation, setBoardOrientation] = useState('white')
   const [isPlaying, setIsPlaying] = useState(false)
+
+  const [boardTheme, setBoardTheme] = useState(
+    () => localStorage.getItem('chessvision_board_theme') || 'classic'
+  )
+
+  const activeTheme = BOARD_THEMES[boardTheme] || BOARD_THEMES.classic
+
+  const handleThemeChange = (e) => {
+    const next = e.target.value
+    setBoardTheme(next)
+    localStorage.setItem('chessvision_board_theme', next)
+  }
 
   // Full-game Stockfish analysis map: { [fen]: analysisData }
   const [analysisMap, setAnalysisMap] = useState({})
@@ -82,6 +179,13 @@ function GameReplay({ gameData }) {
   const badgePos =
     currentMove && moveClass
       ? getSquareBadgePos(currentMove.uci, boardOrientation)
+      : null
+
+  const evalBarPct = getEvalBarPercent(analysis)
+  const whiteTop = boardOrientation === 'black'
+  const summary =
+    !isAnalyzingGame && Object.keys(analysisMap).length > 0
+      ? computeGameSummary(gameData, analysisMap)
       : null
 
   const goFirst = () => {
@@ -244,34 +348,75 @@ function GameReplay({ gameData }) {
         <h2>
           {gameData.headers.white} vs {gameData.headers.black}
         </h2>
-        <span className="replay-result">{gameData.headers.result}</span>
+        <div className="replay-header-right">
+          <select
+            className="theme-select"
+            value={boardTheme}
+            onChange={handleThemeChange}
+            title="Board theme"
+          >
+            {Object.entries(BOARD_THEMES).map(([key, theme]) => (
+              <option key={key} value={key}>
+                {theme.label}
+              </option>
+            ))}
+          </select>
+          <span className="replay-result">{gameData.headers.result}</span>
+        </div>
       </div>
 
       <div className="replay-layout">
-        {/* Left: Chessboard + Controls */}
+        {/* Left: Eval Bar + Chessboard + Controls */}
         <div className="board-wrapper">
-          <div className="board-stage">
-            <Chessboard
-              options={{
-                position: currentFen,
-                boardOrientation: boardOrientation,
-                allowDragging: false,
-                showAnimations: true,
-                animationDurationInMs: 250,
-                arrows: boardArrows,
-                boardStyle: { width: '420px', height: '420px' },
-              }}
-            />
-
-            {moveClass && badgePos && (
+          <div className="board-with-eval">
+            <div
+              className={`eval-bar ${whiteTop ? 'flipped' : ''}`}
+              title={
+                analysis
+                  ? `Evaluation: ${formatEvaluation(analysis.eval_type, analysis.eval_value)}`
+                  : 'Waiting for analysis...'
+              }
+            >
               <div
-                className={`square-verdict-badge ${moveClass.cls}`}
-                style={{ left: badgePos.left, top: badgePos.top }}
-                title={moveClass.label}
-              >
-                {moveClass.icon}
-              </div>
-            )}
+                className="eval-bar-white"
+                style={{ height: `${evalBarPct}%` }}
+              />
+              <span className="eval-bar-label">
+                {analysis
+                  ? formatEvaluation(analysis.eval_type, analysis.eval_value)
+                  : '0.00'}
+              </span>
+            </div>
+
+            <div className="board-stage">
+              <Chessboard
+                options={{
+                  position: currentFen,
+                  boardOrientation: boardOrientation,
+                  allowDragging: false,
+                  showAnimations: true,
+                  animationDurationInMs: 250,
+                  arrows: boardArrows,
+                  boardStyle: { width: '420px', height: '420px' },
+                  lightSquareStyle: { backgroundColor: activeTheme.light },
+                  darkSquareStyle: { backgroundColor: activeTheme.dark },
+                }}
+              />
+
+              {moveClass && badgePos && (
+                <div
+                  className="square-verdict-badge"
+                  style={{ left: badgePos.left, top: badgePos.top }}
+                  title={moveClass.label}
+                >
+                  <VerdictIcon
+                    type={moveClass.cls}
+                    size={26}
+                    title={moveClass.label}
+                  />
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="replay-controls">
@@ -355,6 +500,11 @@ function GameReplay({ gameData }) {
               {currentMove && moveClass && (
                 <div className={`move-verdict ${moveClass.cls}`}>
                   <span className="verdict-move">
+                    <VerdictIcon
+                      type={moveClass.cls}
+                      size={20}
+                      title={moveClass.label}
+                    />
                     {currentMove.move_number}.
                     {currentMove.color === 'black' ? '..' : ''} {currentMove.san}
                   </span>
@@ -398,6 +548,48 @@ function GameReplay({ gameData }) {
           )}
         </div>
       </div>
+
+      {summary && (
+        <div className="game-summary">
+          <h3>Game Accuracy Summary</h3>
+          <div className="summary-grid">
+            {['white', 'black'].map((color) => {
+              const s = summary[color]
+              const playerName =
+                color === 'white'
+                  ? gameData.headers.white
+                  : gameData.headers.black
+              return (
+                <div key={color} className="summary-card">
+                  <div className="summary-card-header">
+                    <span className={`color-dot ${color}`} />
+                    <span className="summary-player">{playerName}</span>
+                    <span className="summary-accuracy">
+                      {s.accuracy !== null ? `${s.accuracy}%` : '—'}
+                    </span>
+                  </div>
+                  <div className="summary-counts">
+                    <span className="count-pill best">Best: {s.counts.best}</span>
+                    <span className="count-pill excellent">
+                      Exc: {s.counts.excellent}
+                    </span>
+                    <span className="count-pill good">Good: {s.counts.good}</span>
+                    <span className="count-pill inaccuracy">
+                      Inacc: {s.counts.inaccuracy}
+                    </span>
+                    <span className="count-pill mistake">
+                      Mist: {s.counts.mistake}
+                    </span>
+                    <span className="count-pill blunder">
+                      Blund: {s.counts.blunder}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

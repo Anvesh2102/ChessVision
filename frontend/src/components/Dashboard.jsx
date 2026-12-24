@@ -236,83 +236,67 @@ function Dashboard() {
         </div>
       )}
 
-      {activeInputMode === 'url' && (
-        <section className="pgn-preview">
-          <h2>Import from a platform</h2>
-          <p>Paste a Chess.com or Lichess game URL.</p>
-          <input
-            type="url"
-            className="url-input"
-            placeholder="https://lichess.org/..."
-            value={gameUrl}
-            onChange={(e) => {
-              setGameUrl(e.target.value)
-              resetFeedback()
-            }}
-          />
-          <button onClick={handleUrlImport} disabled={isLoading}>
-            {isLoading ? 'Importing...' : 'Import Game'}
-          </button>
-        </section>
-      )}
-
-      {(activeInputMode === 'paste' ||
-        (pgnText && activeInputMode !== 'url')) && (
-        <section className="pgn-preview">
-          <h2>Selected Game</h2>
-          <p>Source: {sourceLabel || selectedFile?.name}</p>
-
-          <h3>Game Data:</h3>
-          {activeInputMode === 'paste' ? (
-            <textarea
-              className="pgn-textarea"
-              rows={10}
-              placeholder="Paste PGN text or enter a FEN position..."
-              value={pgnText}
-              onChange={(e) => {
-                setPgnText(e.target.value)
-                resetFeedback()
-              }}
-            />
-          ) : (
-            <pre>{pgnText}</pre>
+      {parsedGame ? (
+          
+          <GameReplay gameData={parsedGame} />
+      ) : (
+        <>
+          {activeInputMode === 'url' && (
+            <section className="pgn-preview">
+              <h2>Import from a platform</h2>
+              <p>Paste a Chess.com or Lichess game URL.</p>
+              <input
+                type="url"
+                className="url-input"
+                placeholder="https://lichess.org/..."
+                value={gameUrl}
+                onChange={(e) => {
+                  setGameUrl(e.target.value)
+                  resetFeedback()
+                }}
+              />
+              <button onClick={handleUrlImport} disabled={isLoading}>
+                {isLoading ? 'Importing...' : 'Import Game'}
+              </button>
+            </section>
           )}
 
-          <button onClick={validatePGN} disabled={isLoading}>
-            {isLoading ? 'Validating...' : 'Validate PGN'}
-          </button>
+          {(activeInputMode === 'paste' ||
+            (pgnText && activeInputMode !== 'url')) && (
+            <section className="pgn-preview">
+              <h2>Selected Game</h2>
+              <p>Source: {sourceLabel || selectedFile?.name}</p>
 
-          {validationResult && (
-            <div
-              className={`validation-result ${
-                validationResult.valid ? 'success' : 'error'
-              }`}
-            >
-              <h3>
-                {validationResult.valid
-                  ? '✅ PGN Validated Successfully'
-                  : '❌ Invalid PGN'}
-              </h3>
-
-              {validationResult.valid ? (
-                <>
-                  <p>White: {validationResult.headers?.white}</p>
-                  <p>Black: {validationResult.headers?.black}</p>
-                  <p>Result: {validationResult.headers?.result}</p>
-                  <p>
-                    Total Moves: {Math.ceil(validationResult.total_plies / 2)} (
-                    {validationResult.total_plies} plies)
-                  </p>
-                </>
+              <h3>Game Data:</h3>
+              {activeInputMode === 'paste' ? (
+                <textarea
+                  className="pgn-textarea"
+                  rows={10}
+                  placeholder="Paste PGN text or enter a FEN position..."
+                  value={pgnText}
+                  onChange={(e) => {
+                    setPgnText(e.target.value)
+                    resetFeedback()
+                  }}
+                />
               ) : (
-                <p>{validationResult.message}</p>
+                <pre>{pgnText}</pre>
               )}
-            </div>
-          )}
-        </section>
-      )}
-      {parsedGame && <GameReplay gameData={parsedGame} />}
 
+              <button onClick={validatePGN} disabled={isLoading}>
+                {isLoading ? 'Validating...' : 'Validate PGN'}
+              </button>
+
+              {validationResult && !validationResult.valid && (
+                <div className="validation-result error">
+                  <h3>❌ Invalid PGN</h3>
+                  <p>{validationResult.message}</p>
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
     </main>
   )
 }
