@@ -552,8 +552,9 @@
 .move-pairs {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 4px;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 14px;
+  row-gap: 6px;
   max-height: 175px;
   overflow-y: auto;
   padding-right: 6px;
@@ -561,9 +562,9 @@
 
 .move-row {
   display: grid;
-  grid-template-columns: 28px 1fr 1fr;
+  grid-template-columns: 26px 1fr 1fr;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .move-num {
@@ -804,4 +805,72 @@
     flex-direction: column;
     text-align: center;
   }
+}
+
+/* Horizontal auto-scrolling Move Slider below the board */
+.move-slider {
+  width: 458px; /* Matches eval bar (28) + gap (10) + board (420) */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 10px;
+  background-color: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  scroll-behavior: smooth;
+}
+
+.move-slider.practice-active {
+  border-color: #1baca6;
+}
+
+.slider-chip {
+  flex-shrink: 0;
+  background-color: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.slider-chip:hover {
+  border-color: #22c55e;
+  color: #f8fafc;
+}
+
+.slider-chip.active {
+  background-color: #22c55e;
+  color: #052e16;
+  border-color: #22c55e;
+  font-weight: bold;
+}
+
+.slider-chip.practice.active {
+  background-color: #1baca6;
+  color: #042f2e;
+  border-color: #1baca6;
+}
+
+.slider-chip.exit-chip {
+  background-color: #450a0a;
+  color: #fca5a5;
+  border-color: #ef4444;
+  font-weight: bold;
+}
+
+/* Custom thin dark horizontal scrollbar */
+.move-slider::-webkit-scrollbar {
+  height: 5px;
+}
+.move-slider::-webkit-scrollbar-track {
+  background: #0f172a;
+  border-radius: 4px;
+}
+.move-slider::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
 }

@@ -1,15 +1,42 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Chessboard } from 'react-chessboard'
+import { Chess } from 'chess.js'
 import VerdictIcon from './VerdictIcon'
 
 const API_BASE = 'http://127.0.0.1:8000'
 
+// Each theme includes a soft, blended highlight color for the last-moved squares
 const BOARD_THEMES = {
-  classic: { label: 'Classic Wood', light: '#f0d9b5', dark: '#b58863' },
-  green: { label: 'Tournament Green', light: '#eeeed2', dark: '#769656' },
-  slate: { label: 'Dark Slate', light: '#cbd5e1', dark: '#475569' },
-  ocean: { label: 'Ocean Blue', light: '#dee3e6', dark: '#4b7399' },
-  purple: { label: 'Royal Purple', light: '#e8dff5', dark: '#7c5cbf' },
+  classic: {
+    label: 'Classic Wood',
+    light: '#f0d9b5',
+    dark: '#b58863',
+    highlight: 'rgba(245, 200, 66, 0.45)', // Warm amber-gold
+  },
+  green: {
+    label: 'Tournament Green',
+    light: '#eeeed2',
+    dark: '#769656',
+    highlight: 'rgba(186, 202, 43, 0.50)', // Soft lime-yellow
+  },
+  slate: {
+    label: 'Dark Slate',
+    light: '#cbd5e1',
+    dark: '#475569',
+    highlight: 'rgba(56, 189, 248, 0.35)', // Cool sky blue
+  },
+  ocean: {
+    label: 'Ocean Blue',
+    light: '#dee3e6',
+    dark: '#4b7399',
+    highlight: 'rgba(94, 234, 212, 0.38)', // Soft aqua-teal
+  },
+  purple: {
+    label: 'Royal Purple',
+    light: '#e8dff5',
+    dark: '#7c5cbf',
+    highlight: 'rgba(216, 180, 254, 0.48)', // Light lavender
+  },
 }
 
 // Formats a Stockfish evaluation into a readable string (e.g. "+1.25" or "M3")
@@ -216,10 +243,133 @@ function GameReplay({ gameData }) {
   const [isAnalyzingGame, setIsAnalyzingGame] = useState(false)
   const [analysisError, setAnalysisError] = useState('')
 
+  // Practice mode state: branches off currentFen without clearing analysisMap
+  const [practiceMoves, setPracticeMoves] = useState([]) // [{ san, fen, color, from, to }]
+  const [isPracticing, setIsPracticing] = useState(false)
+  const [practiceFen, setPracticeFen] = useState(null)
+
+  // Separate cache for practice-mode positions so the main game's analysisMap stays untouched
+  const [practiceAnalysisMap, setPracticeAnalysisMap] = useState({})
+  const [isAnalyzingPractice, setIsAnalyzingPractice] = useState(false)
+
+  // Click-to-move selection state (works alongside drag-and-drop)
+  const [selectedSquare, setSelectedSquare] = useState(null)
+
+  const sliderRef = useRef(null)
+  const activeChipRef = useRef(null)
+
   const activeTheme = BOARD_THEMES[boardTheme] || BOARD_THEMES.classic
   const totalPlies = gameData.moves.length
   const currentMove = currentPly > 0 ? gameData.moves[currentPly - 1] : null
   const currentFen = currentPly === 0 ? gameData.initial_fen : currentMove.fen
+
+  const displayedFen = isPracticing && practiceFen ? practiceFen : currentFen
+
+  // Clears practice branch and returns to the exact game position
+  const exitPractice = () => {
+    setIsPracticing(false)
+    setPracticeMoves([])
+    setPracticeFen(null)
+    setPracticeAnalysisMap({})
+    setIsAnalyzingPractice(false)
+    setSelectedSquare(null)
+  }
+
+  // Shared helper used by both drag-and-drop and click-to-move
+  const makePracticeMove = (sourceSquare, targetSquare) => {
+    const baseFen = isPracticing && practiceFen ? practiceFen : currentFen
+    const chess = new Chess(baseFen)
+
+    try {
+      const move = chess.move({
+        from: sourceSquare,
+        to: targetSquare,
+        promotion: 'q',
+      })
+      if (!move) return false
+
+      const nextFen = chess.fen()
+      const moveColor = move.color === 'w' ? 'white' : 'black'
+      const moveNumber = Math.floor((currentPly + practiceMoves.length) / 2) + 1
+
+      setIsPlaying(false)
+      setIsPracticing(true)
+      setPracticeFen(nextFen)
+      setSelectedSquare(null)
+      setPracticeMoves((prev) => [
+        ...prev,
+        {
+          san: move.san,
+          uci: `${move.from}${move.to}${move.promotion || ''}`,
+          fen: nextFen,
+          color: moveColor,
+          move_number: moveNumber,
+          from: move.from,
+          to: move.to,
+        },
+      ])
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Drag-and-drop handler
+  const handlePieceDrop = ({ sourceSquare, targetSquare }) => {
+    if (!targetSquare) return false
+    return makePracticeMove(sourceSquare, targetSquare)
+  }
+
+  // Click-to-move handler
+  const handleSquareClick = ({ square }) => {
+    const baseFen = isPracticing && practiceFen ? practiceFen : currentFen
+    const chess = new Chess(baseFen)
+
+    // 1. No piece selected yet: select the clicked square if it holds a piece of the side to move
+    if (!selectedSquare) {
+      const piece = chess.get(square)
+      if (piece && piece.color === chess.turn()) {
+        setSelectedSquare(square)
+      }
+      return
+    }
+
+    // 2. Clicked the same square again: deselect
+    if (selectedSquare === square) {
+      setSelectedSquare(null)
+      return
+    }
+
+    // 3. Try moving from selectedSquare -> clicked square
+    const moved = makePracticeMove(selectedSquare, square)
+    if (!moved) {
+      // If it wasn't a legal move, allow switching selection to another own piece
+      const piece = chess.get(square)
+      setSelectedSquare(piece && piece.color === chess.turn() ? square : null)
+    }
+  }
+
+  // Highlight "from" and "to" squares of the latest move (game or practice) using the active theme's blend color
+  const lastMoveHighlightStyles = {}
+  if (isPracticing && practiceMoves.length > 0) {
+    const lastPractice = practiceMoves[practiceMoves.length - 1]
+    lastMoveHighlightStyles[lastPractice.from] = { backgroundColor: activeTheme.highlight }
+    lastMoveHighlightStyles[lastPractice.to] = { backgroundColor: activeTheme.highlight }
+  } else if (!isPracticing && currentMove?.uci && currentMove.uci.length >= 4) {
+    const fromSq = currentMove.uci.slice(0, 2)
+    const toSq = currentMove.uci.slice(2, 4)
+    lastMoveHighlightStyles[fromSq] = { backgroundColor: activeTheme.highlight }
+    lastMoveHighlightStyles[toSq] = { backgroundColor: activeTheme.highlight }
+  }
+
+  // Highlight the currently selected square for click-to-move
+  if (selectedSquare) {
+    lastMoveHighlightStyles[selectedSquare] = {
+      backgroundColor: activeTheme.highlight,
+      boxShadow: 'inset 0 0 0 3px #22c55e',
+    }
+  }
+
   const prevFen =
     currentPly === 0
       ? null
@@ -227,14 +377,34 @@ function GameReplay({ gameData }) {
       ? gameData.initial_fen
       : gameData.moves[currentPly - 2].fen
 
-  const analysis = analysisMap[currentFen] || null
-  const moveClass =
-    currentMove && prevFen
-      ? classifyMove(currentMove, analysisMap[prevFen], analysis)
+  // Determine which move, previous analysis, and current analysis are active
+  const lastPracticeMove =
+    isPracticing && practiceMoves.length > 0
+      ? practiceMoves[practiceMoves.length - 1]
       : null
+
+  const activePrevAnalysis = isPracticing
+    ? practiceMoves.length === 1
+      ? analysisMap[currentFen] // First practice move branches directly off the game's currentFen
+      : practiceAnalysisMap[practiceMoves[practiceMoves.length - 2].fen]
+    : prevFen
+    ? analysisMap[prevFen]
+    : null
+
+  const analysis = isPracticing
+    ? practiceAnalysisMap[practiceFen] || null
+    : analysisMap[currentFen] || null
+
+  const activeMove = isPracticing ? lastPracticeMove : currentMove
+
+  const moveClass =
+    activeMove && activePrevAnalysis && analysis
+      ? classifyMove(activeMove, activePrevAnalysis, analysis)
+      : null
+
   const badgePos =
-    currentMove && moveClass
-      ? getSquareBadgePos(currentMove.uci, boardOrientation)
+    activeMove && moveClass
+      ? getSquareBadgePos(activeMove.uci, boardOrientation)
       : null
 
   const evalBarPct = getEvalBarPercent(analysis)
@@ -250,15 +420,21 @@ function GameReplay({ gameData }) {
     localStorage.setItem('chessvision_board_theme', e.target.value)
   }
   const goFirst = () => {
+    exitPractice()
     setIsPlaying(false)
     setCurrentPly(0)
   }
   const goPrev = () => {
+    exitPractice()
     setIsPlaying(false)
     setCurrentPly((p) => Math.max(0, p - 1))
   }
-  const goNext = () => setCurrentPly((p) => Math.min(totalPlies, p + 1))
+  const goNext = () => {
+    exitPractice()
+    setCurrentPly((p) => Math.min(totalPlies, p + 1))
+  }
   const goLast = () => {
+    exitPractice()
     setIsPlaying(false)
     setCurrentPly(totalPlies)
   }
@@ -276,6 +452,7 @@ function GameReplay({ gameData }) {
   // Analyze the entire game once whenever a new game is loaded
   useEffect(() => {
     setCurrentPly(0)
+    exitPractice()
     setIsPlaying(false)
     setAnalysisMap({})
     setAnalysisError('')
@@ -326,6 +503,49 @@ function GameReplay({ gameData }) {
     }
   }, [gameData])
 
+  // Analyze the current practice position using /api/analyze-position (without affecting analysisMap)
+  useEffect(() => {
+    if (!isPracticing || !practiceFen) return
+    if (practiceAnalysisMap[practiceFen]) return // Already cached
+
+    const controller = new AbortController()
+    let active = true
+
+    async function analyzePracticePosition() {
+      setIsAnalyzingPractice(true)
+      try {
+        const response = await fetch(`${API_BASE}/api/analyze-position`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fen: practiceFen, depth: 10 }),
+          signal: controller.signal,
+        })
+
+        if (!response.ok) return
+        const data = await response.json()
+        if (!active || !data.success) return
+
+        setPracticeAnalysisMap((prev) => ({
+          ...prev,
+          [practiceFen]: data,
+        }))
+      } catch (err) {
+        if (err.name === 'AbortError' || !active) return
+        console.error('Practice Engine API Error:', err)
+      } finally {
+        if (active) setIsAnalyzingPractice(false)
+      }
+    }
+
+    analyzePracticePosition()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [isPracticing, practiceFen, practiceAnalysisMap])
+
+
+
   // Auto-play timer: advances one ply per second
   useEffect(() => {
     if (!isPlaying) return
@@ -349,18 +569,22 @@ function GameReplay({ gameData }) {
 
       if (event.key === 'ArrowRight') {
         event.preventDefault()
+        exitPractice()
         setIsPlaying(false)
         setCurrentPly((p) => Math.min(totalPlies, p + 1))
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault()
+        exitPractice()
         setIsPlaying(false)
         setCurrentPly((p) => Math.max(0, p - 1))
       } else if (event.key === 'Home') {
         event.preventDefault()
+        exitPractice()
         setIsPlaying(false)
         setCurrentPly(0)
       } else if (event.key === 'End') {
         event.preventDefault()
+        exitPractice()
         setIsPlaying(false)
         setCurrentPly(totalPlies)
       }
@@ -369,6 +593,17 @@ function GameReplay({ gameData }) {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [totalPlies])
+
+  // Auto-scroll the move slider whenever currentPly, practiceMoves, or isPracticing changes
+  useEffect(() => {
+    if (activeChipRef.current) {
+      activeChipRef.current.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      })
+    }
+  }, [currentPly, practiceMoves, isPracticing])
 
   // Green arrow showing the best move on the board
   const boardArrows =
@@ -455,7 +690,7 @@ function GameReplay({ gameData }) {
       )}
 
       <div className="replay-layout">
-        {/* Left: Eval Bar + Chessboard + Playback Controls */}
+        {/* Left: Eval Bar + Chessboard + Move Slider + Playback Controls */}
         <div className="board-wrapper">
           <div className="board-with-eval">
             <div
@@ -475,12 +710,15 @@ function GameReplay({ gameData }) {
             <div className="board-stage">
               <Chessboard
                 options={{
-                  position: currentFen,
+                  position: displayedFen,
                   boardOrientation,
-                  allowDragging: false,
+                  allowDragging: true,
+                  onPieceDrop: handlePieceDrop,
+                  onSquareClick: handleSquareClick,
                   showAnimations: true,
                   animationDurationInMs: 250,
                   arrows: boardArrows,
+                  squareStyles: lastMoveHighlightStyles,
                   boardStyle: { width: '420px', height: '420px' },
                   lightSquareStyle: { backgroundColor: activeTheme.light },
                   darkSquareStyle: { backgroundColor: activeTheme.dark },
@@ -497,6 +735,52 @@ function GameReplay({ gameData }) {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Auto-scrolling Move Slider (switches to practice moves when dragging pieces) */}
+          <div className={`move-slider ${isPracticing ? 'practice-active' : ''}`} ref={sliderRef}>
+            {isPracticing ? (
+              <>
+                <button
+                  className="slider-chip exit-chip"
+                  onClick={exitPractice}
+                  title="Return to original game position"
+                >
+                  ↩ Exit Practice
+                </button>
+                {practiceMoves.map((pm, idx) => (
+                  <button
+                    key={idx}
+                    ref={idx === practiceMoves.length - 1 ? activeChipRef : null}
+                    className={`slider-chip practice ${
+                      idx === practiceMoves.length - 1 ? 'active' : ''
+                    }`}
+                    onClick={() => {
+                      setPracticeFen(pm.fen)
+                      setPracticeMoves((prev) => prev.slice(0, idx + 1))
+                    }}
+                  >
+                    {pm.san}
+                  </button>
+                ))}
+              </>
+            ) : (
+              gameData.moves.map((m) => (
+                <button
+                  key={m.ply}
+                  ref={currentPly === m.ply ? activeChipRef : null}
+                  className={`slider-chip ${currentPly === m.ply ? 'active' : ''}`}
+                  onClick={() => {
+                    exitPractice()
+                    setIsPlaying(false)
+                    setCurrentPly(m.ply)
+                  }}
+                >
+                  {m.color === 'white' ? `${m.move_number}. ` : ''}
+                  {m.san}
+                </button>
+              ))
+            )}
           </div>
 
           <div className="replay-controls">
@@ -523,6 +807,7 @@ function GameReplay({ gameData }) {
                   <button
                     className={`move-btn ${currentPly === pair.white.ply ? 'active' : ''}`}
                     onClick={() => {
+                      exitPractice()
                       setIsPlaying(false)
                       setCurrentPly(pair.white.ply)
                     }}
@@ -533,6 +818,7 @@ function GameReplay({ gameData }) {
                     <button
                       className={`move-btn ${currentPly === pair.black.ply ? 'active' : ''}`}
                       onClick={() => {
+                        exitPractice()
                         setIsPlaying(false)
                         setCurrentPly(pair.black.ply)
                       }}
@@ -559,13 +845,19 @@ function GameReplay({ gameData }) {
             </div>
           )}
 
+          {isPracticing && isAnalyzingPractice && !analysis && (
+            <div className="engine-box analyzing">
+              <p>Evaluating practice move...</p>
+            </div>
+          )}
+
           {analysis && (
             <div className="engine-box column">
-              {currentMove && moveClass && (
+              {activeMove && moveClass && (
                 <div className={`move-verdict ${moveClass.cls}`}>
                   <span className="verdict-move">
                     <VerdictIcon type={moveClass.cls} size={20} title={moveClass.label} />
-                    {currentMove.move_number}.{currentMove.color === 'black' ? '..' : ''} {currentMove.san}
+                    {activeMove.move_number}.{activeMove.color === 'black' ? '..' : ''} {activeMove.san}
                   </span>
                   <span className="verdict-badge">{moveClass.label}</span>
                 </div>
