@@ -2,6 +2,8 @@ import { useState, useRef } from 'react'
 import AnalysisCard from './AnalysisCard'
 import GameReplay from './GameReplay'
 
+const API_BASE = 'http://127.0.0.1:8000'
+
 const SAMPLE_PGN = `[Event "ChessVision Sample Game"]
 [Site "Local"]
 [Date "2026.12.22"]
@@ -11,30 +13,29 @@ const SAMPLE_PGN = `[Event "ChessVision Sample Game"]
 
 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`
 
+// Main dashboard: handles game input (upload, URL, paste, sample) and swaps to GameReplay when loaded
 function Dashboard() {
-  const [selectedFile, setSelectedFile] = useState(null)
   const [sourceLabel, setSourceLabel] = useState('')
   const [activeInputMode, setActiveInputMode] = useState(null) // 'upload' | 'url' | 'paste' | 'sample'
   const [pgnText, setPgnText] = useState('')
   const [gameUrl, setGameUrl] = useState('')
-  const [validationResult, setValidationResult] = useState(null)
   const [parsedGame, setParsedGame] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [apiError, setApiError] = useState('')
   const fileInputRef = useRef(null)
 
+  // Clears previous game and error state whenever the user switches inputs
   function resetFeedback() {
-    setValidationResult(null)
     setParsedGame(null)
     setApiError('')
   }
 
-  // 1. Upload a game
+  // 1. Trigger the hidden .pgn file picker
   function handleUpload() {
-    setActiveInputMode('upload')
     fileInputRef.current.click()
   }
 
+  // Reads the selected .pgn file as plain text in the browser
   function handleFileChange(event) {
     const file = event.target.files[0]
     if (!file) return
@@ -45,30 +46,26 @@ function Dashboard() {
     }
 
     const reader = new FileReader()
-
-    reader.onload = function (loadEvent) {
-      setSelectedFile(file)
+    reader.onload = (loadEvent) => {
       setSourceLabel(file.name)
       setPgnText(loadEvent.target.result)
       setActiveInputMode('upload')
       resetFeedback()
     }
-
-    reader.onerror = function () {
+    reader.onerror = () => {
       setApiError('Unable to read the selected file.')
     }
-
     reader.readAsText(file)
   }
 
-  // 2. Import from a platform
+  // 2. Switch to URL import mode (Lichess / Chess.com)
   function handleImportMode() {
     setActiveInputMode('url')
-    setSelectedFile(null)
     setSourceLabel('Platform Import')
     resetFeedback()
   }
 
+  // Calls the backend to fetch and parse a game from Lichess or Chess.com
   async function handleUrlImport() {
     const trimmed = gameUrl.trim()
     if (!trimmed) {
@@ -80,11 +77,9 @@ function Dashboard() {
     resetFeedback()
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/import-url', {
+      const response = await fetch(`${API_BASE}/api/import-url`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: trimmed }),
       })
 
@@ -93,7 +88,6 @@ function Dashboard() {
       }
 
       const data = await response.json()
-      setValidationResult(data)
       if (data.valid) {
         setParsedGame(data)
         setSourceLabel(trimmed)
@@ -108,24 +102,23 @@ function Dashboard() {
     }
   }
 
-  // 3. Enter game data (PGN or FEN)
+  // 3. Switch to manual PGN/FEN paste mode
   function handleEnterDataMode() {
     setActiveInputMode('paste')
-    setSelectedFile(null)
     setSourceLabel('Manual Game Data')
     setPgnText('')
     resetFeedback()
   }
 
-  // 4. Explore sample games
+  // 4. Load the built-in Scholar's Mate sample game
   function handleLoadSample() {
     setActiveInputMode('sample')
-    setSelectedFile(null)
     setSourceLabel("Sample Game (Scholar's Mate)")
     setPgnText(SAMPLE_PGN)
     resetFeedback()
   }
 
+  // Sends PGN text to the backend parser; launches GameReplay on success
   async function validatePGN() {
     const trimmed = pgnText.trim()
     if (!trimmed) {
@@ -133,7 +126,7 @@ function Dashboard() {
       return
     }
 
-    // Simple check so a FEN string isn't sent to the PGN-only endpoint blindly
+    // Prevent raw FEN strings from being sent to the PGN-only endpoint
     const looksLikeFen =
       trimmed.split('/').length === 8 && !trimmed.includes('1.')
     if (looksLikeFen) {
@@ -147,34 +140,25 @@ function Dashboard() {
     resetFeedback()
 
     try {
-      const response = await fetch(
-        'http://127.0.0.1:8000/api/parse-pgn',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            pgn_text: trimmed,
-          }),
-        }
-      )
+      const response = await fetch(`${API_BASE}/api/parse-pgn`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pgn_text: trimmed }),
+      })
 
       if (!response.ok) {
         throw new Error(`Server returned HTTP ${response.status}`)
       }
 
       const data = await response.json()
-      setValidationResult(data)
-      if (data.valid){
+      if (data.valid) {
         setParsedGame(data)
+      } else {
+        setApiError(data.message || 'Invalid PGN.')
       }
-
     } catch (error) {
       console.error('API Error:', error)
-      setApiError(
-        error.message || 'Unable to connect to ChessVision backend.'
-      )
+      setApiError(error.message || 'Unable to connect to ChessVision backend.')
     } finally {
       setIsLoading(false)
     }
@@ -184,10 +168,10 @@ function Dashboard() {
     <main className="dashboard">
       <section className="welcome">
         <h1>ChessVision</h1>
-        <p>Choose how you want to analyse your game.</p>
+        <p>Understand your chess games, Improve Every Move.</p>
       </section>
 
-      {/* Hidden file input */}
+      {/* Hidden file input triggered by the Upload PGN card */}
       <input
         type="file"
         accept=".pgn"
@@ -220,8 +204,8 @@ function Dashboard() {
           buttonText="Enter Data"
           onClick={handleEnterDataMode}
         />
-
       </section>
+
       <section className="sample-banner">
         <div className="sample-banner-text">
           <h3>📊 Explore sample games</h3>
@@ -236,9 +220,9 @@ function Dashboard() {
         </div>
       )}
 
+      {/* Show GameReplay once a game is loaded; otherwise show the active input box */}
       {parsedGame ? (
-          
-          <GameReplay gameData={parsedGame} />
+        <GameReplay gameData={parsedGame} />
       ) : (
         <>
           {activeInputMode === 'url' && (
@@ -265,7 +249,7 @@ function Dashboard() {
             (pgnText && activeInputMode !== 'url')) && (
             <section className="pgn-preview">
               <h2>Selected Game</h2>
-              <p>Source: {sourceLabel || selectedFile?.name}</p>
+              <p>Source: {sourceLabel}</p>
 
               <h3>Game Data:</h3>
               {activeInputMode === 'paste' ? (
@@ -286,13 +270,6 @@ function Dashboard() {
               <button onClick={validatePGN} disabled={isLoading}>
                 {isLoading ? 'Validating...' : 'Validate PGN'}
               </button>
-
-              {validationResult && !validationResult.valid && (
-                <div className="validation-result error">
-                  <h3>❌ Invalid PGN</h3>
-                  <p>{validationResult.message}</p>
-                </div>
-              )}
             </section>
           )}
         </>

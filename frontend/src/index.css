@@ -1,3 +1,4 @@
+/* Global typography, default dark theme colors, and text smoothing */
 :root {
   font-family: Arial, Helvetica, sans-serif;
   color: #f1f5f9;
@@ -8,6 +9,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Universal reset (fixed from '-' to '*' so margins/padding/box-sizing apply everywhere) */
 * {
   margin: 0;
   padding: 0;
@@ -19,8 +21,11 @@ body {
   min-height: 100vh;
 }
 
+/* Inherit font settings on form controls instead of browser defaults */
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
