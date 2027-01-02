@@ -3,7 +3,7 @@ import { Chessboard } from 'react-chessboard'
 import { Chess } from 'chess.js'
 import VerdictIcon from './VerdictIcon'
 
-const API_BASE = 'http://127.0.0.1:8000'
+const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
 // Each theme includes a soft, blended highlight color for the last-moved squares
 const BOARD_THEMES = {

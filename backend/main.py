@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import re
 import urllib.request
 from pathlib import Path
@@ -16,16 +17,17 @@ from pydantic import BaseModel
 # ---------------------------------------------------------------------------
 app = FastAPI(title="ChessVision API")
 
-# Allow requests from the local React/Vite dev server (localhost / 127.0.0.1)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-    allow_credentials=False,
+    allow_origins=["*"],  # Lock this down to your Vercel URL later if needed
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-STOCKFISH_PATH = Path(__file__).parent / "engines" / "stockfish" / "stockfish.exe"
+DEFAULT_STOCKFISH = Path(__file__).resolve().parent / "engines" / "stockfish" / "stockfish.exe"
+STOCKFISH_PATH = Path(os.getenv("STOCKFISH_PATH", str(DEFAULT_STOCKFISH)))
+
 
 # Used to decode Chess.com's compact 2-char-per-move format
 CHESSCOM_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?"
